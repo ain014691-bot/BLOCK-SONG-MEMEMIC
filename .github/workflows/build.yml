@@ -65,14 +65,20 @@ jobs:
           import base64
 
           encoded = ''.join(os.environ['BLOCKSONG_KEYSTORE'].split())
-          data = base64.b64decode(encoded + '=' * (-len(encoded) % 4))
+          data = base64.b64decode(encoded + '=' * (-len(encoded) % 4), validate=True)
+
           if not data:
               raise SystemExit("Keystore kosong")
+
           with open("block-song.keystore", "wb") as f:
               f.write(data)
           PY
 
           chmod 600 block-song.keystore
+
+          echo "Memeriksa ukuran dan SHA256 keystore..."
+          wc -c block-song.keystore
+          sha256sum block-song.keystore
 
           keytool -list \
             -keystore block-song.keystore \
