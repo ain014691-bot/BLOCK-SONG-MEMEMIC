@@ -1,3 +1,4 @@
+
 name: Build BLOCK SONG APK
 
 on:
@@ -37,7 +38,8 @@ jobs:
 
       - name: Download Apktool
         run: |
-          curl -fL --retry 3 -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
+          curl -fL --retry 3 -o apktool.jar \
+            https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
 
       - name: Extract project ZIP
         run: |
@@ -47,23 +49,41 @@ jobs:
 
       - name: Build APK
         run: |
-          java -Xmx4g -jar apktool.jar b project/blocksong_ci -o BLOCK_SONG-unsigned.apk
+          java -Xmx4g -jar apktool.jar b \
+            project/blocksong_ci -o BLOCK_SONG-unsigned.apk
 
       - name: Restore original signing key
         env:
           BLOCKSONG_KEYSTORE: ${{ secrets.BLOCKSONG_KEYSTORE }}
+          BLOCKSONG_STORE_PASSWORD: ${{ secrets.BLOCKSONG_STORE_PASSWORD }}
         run: |
           test -n "$BLOCKSONG_KEYSTORE"
-          printf '%s' "$BLOCKSONG_KEYSTORE" | base64 --decode > block-song.keystore
+          test -n "$BLOCKSONG_STORE_PASSWORD"
+
+          python3 - <<'PY'
+          import os
+          import base64
+
+          encoded = ''.join(os.environ['BLOCKSONG_KEYSTORE'].split())
+          data = base64.b64decode(encoded + '=' * (-len(encoded) % 4))
+          if not data:
+              raise SystemExit("Keystore kosong")
+          with open("block-song.keystore", "wb") as f:
+              f.write(data)
+          PY
+
           chmod 600 block-song.keystore
-          test -s block-song.keystore
+
+          keytool -list \
+            -keystore block-song.keystore \
+            -storepass "$BLOCKSONG_STORE_PASSWORD" \
+            -alias blocksong
 
       - name: Sign APK
         env:
           BLOCKSONG_STORE_PASSWORD: ${{ secrets.BLOCKSONG_STORE_PASSWORD }}
           BLOCKSONG_KEY_ALIAS: ${{ secrets.BLOCKSONG_KEY_ALIAS }}
         run: |
-          test -n "$BLOCKSONG_STORE_PASSWORD"
           test -n "$BLOCKSONG_KEY_ALIAS"
 
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" \
@@ -83,3 +103,4 @@ jobs:
         with:
           name: BLOCK-SONG-APK
           path: BLOCK_SONG.apk
+          if-no-files-found: error
