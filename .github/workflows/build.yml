@@ -1,0 +1,44 @@
+
+name: Build BLOCK SONG APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download Apktool
+        run: |
+          curl -fL --retry 3 -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
+
+      - name: Extract project ZIP
+        run: |
+          unzip -q blocksong_ci.zip -d project
+          test -f project/blocksong_ci/apktool.yml
+          test -f project/blocksong_ci/AndroidManifest.xml
+
+      - name: Build APK
+        run: |
+          java -Xmx4g -jar apktool.jar b project/blocksong_ci -o BLOCK_SONG-unsigned.apk
+
+      - name: Upload build result
+        uses: actions/upload-artifact@v4
+        with:
+          name: BLOCK-SONG-unsigned
+          path: BLOCK_SONG-unsigned.apk
+          if-no-files-found: error
