@@ -1,4 +1,3 @@
-
 name: Build BLOCK SONG APK
 
 on:
@@ -22,6 +21,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install build tools
+        run: sdkmanager "build-tools;35.0.0"
+
       - name: Download Apktool
         run: |
           curl -fL --retry 3 -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
@@ -36,9 +41,29 @@ jobs:
         run: |
           java -Xmx4g -jar apktool.jar b project/blocksong_ci -o BLOCK_SONG-unsigned.apk
 
-      - name: Upload build result
+      - name: Generate signing key
+        run: |
+          keytool -genkeypair -keystore block-song.keystore \
+            -alias blocksong -keyalg RSA -keysize 2048 \
+            -validity 10000 -storepass blocksong123 \
+            -keypass blocksong123 \
+            -dname "CN=BLOCK SONG, OU=Julak, O=BLOCK SONG, L=Indonesia, C=ID"
+
+      - name: Sign APK
+        run: |
+          $ANDROID_HOME/build-tools/35.0.0/zipalign -f 4 BLOCK_SONG-unsigned.apk BLOCK_SONG-aligned.apk
+          $ANDROID_HOME/build-tools/35.0.0/apksigner sign \
+            --ks block-song.keystore \
+            --ks-key-alias blocksong \
+            --ks-pass pass:blocksong123 \
+            --key-pass pass:blocksong123 \
+            --out BLOCK_SONG.apk BLOCK_SONG-aligned.apk
+          $ANDROID_HOME/build-tools/35.0.0/apksigner verify BLOCK_SONG.apk
+
+      - name: Upload signed APK and key
         uses: actions/upload-artifact@v4
         with:
-          name: BLOCK-SONG-unsigned
-          path: BLOCK_SONG-unsigned.apk
-          if-no-files-found: error
+          name: BLOCK-SONG-SIGNED-AND-KEY
+          path: |
+            BLOCK_SONG.apk
+            block-song.keystore
