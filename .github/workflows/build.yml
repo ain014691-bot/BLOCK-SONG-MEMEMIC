@@ -1,3 +1,4 @@
+
 name: Build BLOCK SONG APK
 
 on:
@@ -21,14 +22,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Accept Android SDK licenses
+      - name: Locate Android SDK Manager
         run: |
-          yes | sdkmanager --licenses || true
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
+          test -n "$SDKMANAGER"
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
 
-      - name: Install build tools
+      - name: Install Android build tools
         run: |
-          sdkmanager "build-tools;35.0.0"
-          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "build-tools;35.0.0"
 
       - name: Download Apktool
         run: |
@@ -63,7 +68,7 @@ jobs:
             --out BLOCK_SONG.apk BLOCK_SONG-aligned.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify BLOCK_SONG.apk
 
-      - name: Upload signed APK and key
+      - name: Upload APK and signing key
         uses: actions/upload-artifact@v4
         with:
           name: BLOCK-SONG-SIGNED-AND-KEY
