@@ -1,3 +1,4 @@
+
 name: Build BLOCK SONG APK
 
 on:
@@ -23,9 +24,13 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
 
       - name: Install build tools
-        run: sdkmanager "build-tools;35.0.0"
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "build-tools;35.0.0"
 
       - name: Download Apktool
         run: |
@@ -60,10 +65,8 @@ jobs:
             --out BLOCK_SONG.apk BLOCK_SONG-aligned.apk
           $ANDROID_HOME/build-tools/35.0.0/apksigner verify BLOCK_SONG.apk
 
-      - name: Upload signed APK and key
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: BLOCK-SONG-SIGNED-AND-KEY
-          path: |
-            BLOCK_SONG.apk
-            block-song.keystore
+          name: BLOCK-SONG-SIGNED
+          path: BLOCK_SONG.apk
